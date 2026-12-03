@@ -1,6 +1,11 @@
-# L-meta-79716: checked 14-gate upper bound
+# L-meta-79716: Lean-checked bounds of 9–14 gates
 
-**Partial result: at most 14 gates; optimality unproved.**
+**Partial result: at least 9 and at most 14 gates; exact minimum unproved.**
+
+[LowerBound.lean](LowerBound.lean) proves that every circuit for this function
+needs at least nine gates. [UpperBound.lean](UpperBound.lean) proves that fourteen
+gates suffice. Both proofs pass Lean's kernel and depend only on the standard
+axioms `propext`, `Classical.choice`, and `Quot.sound`.
 
 [UpperBound.lean](UpperBound.lean) gives an explicit circuit for the six-input
 Boolean function with truth table `18368189228885518336` (`0xFEE8EAC8EAE0A800`).
@@ -19,7 +24,35 @@ Input wires are free. The construction uses seven AND gates and seven OR gates,
 each with two inputs, and no NOT gates.
 
 OpenGoat unit `L-meta-79716` asks for the **exact minimum**. This research branch
-publishes the checked upper bound; that exact-minimum task remains unresolved.
+publishes bounds, and has not been submitted as a completed unit. The
+exact-minimum task remains unresolved.
+
+## Lower-bound proof
+
+The proof includes AND, OR, and NOT gates under the repository's `FanInTwo`
+definition. It establishes:
+
+```lean
+∀ t : ℕ, HasCircuitSize 6
+  (fun x : Fin 6 → Bool =>
+    (18368189228885518336 : ℕ).testBit (tableIndex x)) t → 9 ≤ t
+```
+
+Two four-input truth tables, `60072` and `65256`, each require at least six
+gates. Their UNSAT certificates were produced by CaDiCaL 2.1.2 from formulas
+exported by Lean, independently checked, and converted into five segments each
+with the repository's LRAT proof generator. The complete packed certificates
+are included in `LowerBound.lean`; Lean checks every segment with
+`decide +kernel` against `LinkN.enc2` itself.
+
+The library's one-gate elimination theorem lifts these results to seven-gate
+lower bounds for both restrictions of the target at its last input. Its
+two-gate elimination theorem then gives the nine-gate lower bound. The finite
+truth-table identities and dependence conditions are also checked in Lean.
+
+The original six-input certificate had about 69 million verification hints.
+The two smaller certificates used here contain 82,125 hints in total, making
+the full formal proof practical to reproduce.
 
 ## Construction
 
@@ -54,12 +87,15 @@ cd pequalnp-proofs
 git sparse-checkout set --no-cone '/*' '!/lean/PEqualNP/Outside/*'
 cd lean
 lake exe cache get
-lake build PEqualNP.Defs
+lake build PEqualNP.Defs PEqualNP.Library.LRAT.LinkN2 \
+  PEqualNP.MetaComplexity.Helpers.PermInputs
 lake env lean ../research/L-meta-79716/UpperBound.lean
+lake env lean ../research/L-meta-79716/LowerBound.lean
 ```
 
-The final command should exit successfully without errors. It checks the theorem
-with Lean's kernel; no SAT solver or external certificate is needed to reproduce
-this upper bound. Keep the pinned dependency files unchanged.
+Both final commands should exit successfully without errors. The lower-bound
+file also prints its axiom dependencies. No SAT solver or external certificate
+file is needed to reproduce either proof. Keep the pinned dependency files
+unchanged.
 
 Checked on 2026-12-03.
